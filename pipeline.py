@@ -20,12 +20,29 @@ TEST_WEEKS = 52
 REFIT_EVERY = 4          # ML models are re-estimated every 4 weeks inside the test year
 STAT_REFIT_EVERY = 13    # SARIMA-type models are re-estimated every 13 weeks, filtered weekly in between
 
-CAL = ["Week_of_Year", "Month", "Quarter", "sin1", "cos1", "sin2", "cos2", "Festive_Sale", "RepublicDay_Sale", "PrimeDay_Sale", "Category_Encoded"]
+EVENTS = ["Festive_Sale", "RepublicDay_Sale", "PrimeDay_Sale"]
+# Event-relative calendar indicators (revision 2): the week before an event and the two weeks after it.
+# They are derived from the published sale calendar only, so they are known in advance.
+REL = [f"{e}_{k}" for e in EVENTS for k in ("pre1", "post1", "post2")]
+CAL_STD = ["Week_of_Year", "Month", "Quarter", "sin1", "cos1", "sin2", "cos2"] + EVENTS + ["Category_Encoded"]
+CAL = CAL_STD + REL
 DEM = ["rel_lag1", "rel_lag2", "rel_lag3", "rel_lag4", "rel_MA2", "log_MA4"]
 GT_LAGS = ["GT_lag1", "GT_lag2", "GT_lag3", "GT_lag4"]
 GT_DER = ["GT_momentum", "GT_acceleration"]
 FEATS_A = CAL + DEM
 FEATS_B = CAL + DEM + GT_LAGS + GT_DER
+FEATS_A_STD = CAL_STD + DEM                    # revision-1 calendar (no event-relative indicators)
+FEATS_B_STD = CAL_STD + DEM + GT_LAGS + GT_DER
+
+
+def add_event_relative(df, events):
+    """Indicators for the week before and the two weeks after each event block, per category."""
+    for e in events:
+        g = df.groupby("Category")[e]
+        df[f"{e}_pre1"] = g.shift(-1).fillna(0) * (1 - df[e])
+        df[f"{e}_post1"] = g.shift(1).fillna(0) * (1 - df[e])
+        df[f"{e}_post2"] = g.shift(2).fillna(0) * (1 - df[e]) * (1 - df[f"{e}_post1"])
+    return df
 
 XGB_DEFAULT = dict(n_estimators=300, max_depth=3, learning_rate=0.05, subsample=0.8,
                    colsample_bytree=0.8, min_child_weight=1, random_state=42, n_jobs=2, verbosity=0)
@@ -40,21 +57,31 @@ def build_features(sales, gt, gt_contemporaneous=False):
     for k in (1, 2):   # Fourier terms of the week of year (smooth annual seasonality, known in advance)
         df[f"sin{k}"] = np.sin(2 * np.pi * k * df["Week_of_Year"] / 52.0)
         df[f"cos{k}"] = np.cos(2 * np.pi * k * df["Week_of_Year"] / 52.0)
-    df["Category_Encoded"] = df["Category"].astype("category").cat.codes
+    df = add_event_relative(df, [e for e in df.columns if e in EVENTS or e.startswith("Event_")])
+    df["Category_Encoded"] = df["Category"].astype("category").cat.codes   # integer code, used by XGBoost
+    for c in sorted(df["Category"].unique()):                               # one-hot indicators, used by ridge
+        df[f"cat_{c}"] = (df["Category"] == c).astype(int)
     g = df.groupby("Category")["Units_Sold"]
     for k in range(1, 5):
         df[f"lag{k}"] = g.shift(k)
     df["lag52"] = g.shift(52)
     df["MA2"] = df[["lag1", "lag2"]].mean(axis=1)            # rolling means of PAST weeks only
-    df["MA4"] = df[["lag1", "lag2", "lag3", "lag4"]].mean(axis=1)
+    df["MA4"] = df[["lag1", "lag2", "lag3", "lag4"]].mean(axis=1).clip(lower=0.5)   # floor only matters for count data
     for k in range(1, 5):
         df[f"rel_lag{k}"] = df[f"lag{k}"] / df["MA4"]
     df["rel_MA2"] = df["MA2"] / df["MA4"]
     df["log_MA4"] = np.log(df["MA4"])
-    gts = gt.copy()
-    for k in range(1, 5):
-        df[f"GT_lag{k}"] = df["Date"].map(gts.shift(k))
-    df["GT_now"] = df["Date"].map(gts)
+    # search series: one series for all categories, or a dict {category: series} (category-specific keywords)
+    per_cat = isinstance(gt, dict)
+    for k in range(0, 5):
+        col = "GT_now" if k == 0 else f"GT_lag{k}"
+        if per_cat:
+            df[col] = np.nan
+            for c, s in gt.items():
+                m = df["Category"] == c
+                df.loc[m, col] = df.loc[m, "Date"].map(s.shift(k)).values
+        else:
+            df[col] = df["Date"].map(gt.shift(k))
     df["GT_momentum"] = df["GT_lag1"] - df["GT_lag3"]                                   # 2-week change
     df["GT_acceleration"] = (df["GT_lag1"] - df["GT_lag2"]) - (df["GT_lag2"] - df["GT_lag3"])  # change of change
     df["target_ratio"] = df["Units_Sold"] / df["MA4"]
@@ -66,8 +93,10 @@ def build_features(sales, gt, gt_contemporaneous=False):
 def metrics(y, p):
     y = np.asarray(y, float); p = np.asarray(p, float)
     e = y - p
+    pos = y > 0
     return {"RMSE": np.sqrt(np.mean(e ** 2)), "MAE": np.mean(np.abs(e)),
-            "MAPE": np.mean(np.abs(e) / y) * 100, "R2": 1 - np.sum(e ** 2) / np.sum((y - y.mean()) ** 2)}
+            "MAPE": np.mean(np.abs(e[pos]) / y[pos]) * 100, "WAPE": np.sum(np.abs(e)) / np.sum(y) * 100,
+            "R2": 1 - np.sum(e ** 2) / np.sum((y - y.mean()) ** 2)}
 
 
 def block_bootstrap_ci(pred_df, model, n_boot=2000, block=4, seed=0):
@@ -105,6 +134,9 @@ def weekly_loss(pred_df, model, kind="ape"):
     d = pred_df.copy()
     if kind == "ape":
         d["l"] = np.abs(d["y"] - d[model]) / d["y"] * 100
+    elif kind == "sae":   # absolute error scaled by the category mean (usable with zero demand)
+        scale = d.groupby("Category")["y"].transform("mean")
+        d["l"] = np.abs(d["y"] - d[model]) / scale * 100
     else:  # squared error scaled by category mean to keep categories comparable
         scale = d.groupby("Category")["y"].transform("mean")
         d["l"] = ((d["y"] - d[model]) / scale) ** 2
@@ -131,7 +163,13 @@ def fit_predict_xgb(train, test, feats, params, ratio_target=True):
     return m.predict(test[feats]), m
 
 
+def ridge_feats(df, feats):
+    """Ridge uses one-hot category indicators instead of the integer category code."""
+    return [f for f in feats if f != "Category_Encoded"] + sorted(c for c in df.columns if c.startswith("cat_"))
+
+
 def fit_predict_ridge(train, test, feats, alpha):
+    feats = ridge_feats(train, feats)
     m = make_pipeline(StandardScaler(), Ridge(alpha=alpha))
     m.fit(train[feats], train["target_ratio"])
     return m.predict(test[feats]) * test["MA4"].values
@@ -201,15 +239,17 @@ def sarima_rolling(series, exog, test_dates, order, sorder, refit_every=STAT_REF
 # ----------------------------------------------------------------------------- one full run
 def run_once(sales, gt, xgb_params_a=None, xgb_params_b=None, ridge_alpha=None,
              with_stats=True, stat_models=("SARIMA_orig", "SARIMA_sel", "SARIMAX"),
-             extra_variants=False, placebo=False):
+             extra_variants=False, placebo=False, use_xgb=True, test_weeks=TEST_WEEKS, alt_search=None):
+    """alt_search: optional {name: search} giving Model B variants fitted with other search series
+    (for example a mismatched keyword). Their forecasts are returned as XGB_B_<name> / Ridge_B_<name>."""
     df = build_features(sales, gt)
     dates = np.sort(df["Date"].unique())
-    test_dates = dates[-TEST_WEEKS:]
+    test_dates = dates[-test_weeks:]
     first_test = test_dates[0]
     train0 = df[df["Date"] < first_test]
-    if xgb_params_a is None:
+    if use_xgb and xgb_params_a is None:
         xgb_params_a, _ = tune_xgb(train0, FEATS_A)
-    if xgb_params_b is None:
+    if use_xgb and xgb_params_b is None:
         xgb_params_b, _ = tune_xgb(train0, FEATS_B)
     if ridge_alpha is None:
         ridge_alpha = {"A": tune_ridge(train0, FEATS_A), "B": tune_ridge(train0, FEATS_B)}
@@ -218,9 +258,10 @@ def run_once(sales, gt, xgb_params_a=None, xgb_params_b=None, ridge_alpha=None,
     out = test[["Date", "Category", "Units_Sold"]].rename(columns={"Units_Sold": "y"}).copy()
     out["Naive"] = test["lag1"].values
     out["SeasonalNaive"] = test["lag52"].values
-    cols = {"XGB_A": [], "XGB_B": [], "Ridge_A": [], "Ridge_B": []}
+    cols = {"XGB_A": [], "XGB_B": [], "Ridge_A": [], "Ridge_B": []} if use_xgb else {"Ridge_A": [], "Ridge_B": []}
     if extra_variants:
-        for k in ("XGB_B_lagsonly", "XGB_B_now", "XGB_A_raw", "XGB_B_raw", "XGB_B_orig", "XGB_B_noDemandLags"):
+        for k in ("XGB_B_lagsonly", "XGB_B_now", "XGB_A_raw", "XGB_B_raw", "XGB_B_orig", "XGB_B_noDemandLags",
+                  "XGB_A_stdcal", "XGB_B_stdcal", "Ridge_A_stdcal", "Ridge_B_stdcal"):
             cols[k] = []
     imps = []
     for b in range(0, len(test_dates), REFIT_EVERY):
@@ -228,13 +269,14 @@ def run_once(sales, gt, xgb_params_a=None, xgb_params_b=None, ridge_alpha=None,
         block = test_dates[b:b + REFIT_EVERY]
         tr = df[df["Date"] < origin]
         te = df[df["Date"].isin(block)]
-        pa, _ = fit_predict_xgb(tr, te, FEATS_A, xgb_params_a)
-        pb, mb = fit_predict_xgb(tr, te, FEATS_B, xgb_params_b)
-        cols["XGB_A"].append(pd.Series(pa, index=te.index))
-        cols["XGB_B"].append(pd.Series(pb, index=te.index))
+        if use_xgb:
+            pa, _ = fit_predict_xgb(tr, te, FEATS_A, xgb_params_a)
+            pb, mb = fit_predict_xgb(tr, te, FEATS_B, xgb_params_b)
+            cols["XGB_A"].append(pd.Series(pa, index=te.index))
+            cols["XGB_B"].append(pd.Series(pb, index=te.index))
+            imps.append(pd.Series(mb.get_booster().get_score(importance_type="gain")))
         cols["Ridge_A"].append(pd.Series(fit_predict_ridge(tr, te, FEATS_A, ridge_alpha["A"]), index=te.index))
         cols["Ridge_B"].append(pd.Series(fit_predict_ridge(tr, te, FEATS_B, ridge_alpha["B"]), index=te.index))
-        imps.append(pd.Series(mb.get_booster().get_score(importance_type="gain")))
         if extra_variants:
             f_l = FEATS_A + GT_LAGS
             cols["XGB_B_lagsonly"].append(pd.Series(fit_predict_xgb(tr, te, f_l, xgb_params_b)[0], index=te.index))
@@ -245,27 +287,40 @@ def run_once(sales, gt, xgb_params_a=None, xgb_params_b=None, ridge_alpha=None,
             orig = dict(n_estimators=200, max_depth=6, learning_rate=0.1, subsample=0.8, colsample_bytree=0.8,
                         random_state=42, n_jobs=2, verbosity=0)
             cols["XGB_B_orig"].append(pd.Series(fit_predict_xgb(tr, te, FEATS_B, orig)[0], index=te.index))
+            cols["XGB_A_stdcal"].append(pd.Series(fit_predict_xgb(tr, te, FEATS_A_STD, xgb_params_a)[0], index=te.index))
+            cols["XGB_B_stdcal"].append(pd.Series(fit_predict_xgb(tr, te, FEATS_B_STD, xgb_params_b)[0], index=te.index))
+            cols["Ridge_A_stdcal"].append(pd.Series(fit_predict_ridge(tr, te, FEATS_A_STD, ridge_alpha["A"]), index=te.index))
+            cols["Ridge_B_stdcal"].append(pd.Series(fit_predict_ridge(tr, te, FEATS_B_STD, ridge_alpha["B"]), index=te.index))
             f_nd = [f for f in FEATS_B if f not in DEM or f == "log_MA4"]
             cols["XGB_B_noDemandLags"].append(pd.Series(fit_predict_xgb(tr, te, f_nd, xgb_params_b)[0], index=te.index))
     for k, v in cols.items():
         out[k] = pd.concat(v).loc[test.index].values
 
+    variants = {}
     if placebo or extra_variants:
-        # placebo: the same search series shifted by 52 weeks (same seasonal shape, but the
-        # year-specific information is taken from a different year)
-        gt_pl = pd.Series(np.roll(gt.values, 52), index=gt.index)
-        dfp = build_features(sales, gt_pl)
+        # placebo: the same search series shifted circularly by 52 weeks. It keeps the seasonal shape and
+        # the distribution of the index but takes the year-specific variation from another year. The weeks
+        # at the start of the series receive values from the end of the series (wrap-around); only search
+        # values move, never demand, so no demand information can leak.
+        roll = lambda g: pd.Series(np.roll(g.values, 52), index=g.index)
+        variants["placeboGT"] = {c: roll(g) for c, g in gt.items()} if isinstance(gt, dict) else roll(gt)
+    for name, g in (alt_search or {}).items():
+        variants[name] = g
+    for name, g in variants.items():
+        dfp = build_features(sales, g)
         pp = []
         for b in range(0, len(test_dates), REFIT_EVERY):
             origin = test_dates[b]; block = test_dates[b:b + REFIT_EVERY]
             tr = dfp[dfp["Date"] < origin]; te = dfp[dfp["Date"].isin(block)]
-            pp.append(pd.DataFrame({"Date": te["Date"], "Category": te["Category"],
-                                    "XGB_B_placeboGT": fit_predict_xgb(tr, te, FEATS_B, xgb_params_b)[0],
-                                    "Ridge_B_placeboGT": fit_predict_ridge(tr, te, FEATS_B, ridge_alpha["B"])}))
+            d = {"Date": te["Date"], "Category": te["Category"],
+                 f"Ridge_B_{name}": fit_predict_ridge(tr, te, FEATS_B, ridge_alpha["B"])}
+            if use_xgb:
+                d[f"XGB_B_{name}"] = fit_predict_xgb(tr, te, FEATS_B, xgb_params_b)[0]
+            pp.append(pd.DataFrame(d))
         out = out.merge(pd.concat(pp), on=["Date", "Category"])
 
     if with_stats:
-        spec = {"SARIMA_orig": ((1, 1, 1), (1, 1, 1, 52), None), "SARIMA_sel": ((0, 0, 0), (0, 1, 0, 52), "c")}
+        spec = {"SARIMA_orig": ((1, 1, 1), (1, 1, 1, 52), None), "SARIMA_sel": ((1, 1, 1), (0, 1, 0, 52), None)}
         for c in out["Category"].unique():
             s = df[df["Category"] == c].set_index("Date")["Units_Sold"].astype(float)
             s.index.freq = "W-SUN"
@@ -282,7 +337,7 @@ def run_once(sales, gt, xgb_params_a=None, xgb_params_b=None, ridge_alpha=None,
             if "SARIMAX" in stat_models:
                 out.loc[m, "SARIMAX"] = sarima_rolling(s, ex, test_dates, o, so, trend=tr_)[0]
 
-    imp = pd.concat(imps, axis=1).fillna(0).mean(axis=1).sort_values(ascending=False)
+    imp = pd.concat(imps, axis=1).fillna(0).mean(axis=1).sort_values(ascending=False) if imps else pd.Series(dtype=float)
     info = {"xgb_params_a": xgb_params_a, "xgb_params_b": xgb_params_b, "ridge_alpha": ridge_alpha,
             "n_rows": len(df), "n_train0_rows": len(train0), "n_test_rows": len(test),
             "train0_weeks": int(train0["Date"].nunique()), "first_test": str(pd.Timestamp(first_test).date()),

@@ -46,10 +46,24 @@ def load_base_demand():
 
 
 def load_trends(name="earbuds india"):
-    f = {"earbuds india": "google_trends_earbuds_india.csv", "smart watches": "google_trends_smart_watches.csv"}[name]
-    g = pd.read_csv(DATA / f, parse_dates=["Date"])
-    g = g.rename(columns={name: "GT"}).set_index("Date")["GT"].astype(float)
-    return g
+    """Weekly search series used to drive the simulator (revision 2).
+
+    "earbuds india" / "smart watches": real Google Trends downloads for India ("earbuds", "smartwatch"; web search,
+    Feb 2023 - Feb 2026). Google Trends returned monthly values, so they are interpolated linearly between mid-month
+    points onto the weekly grid of the study (26 Feb 2023 - 22 Feb 2026, weeks starting on Sunday).
+    "revision-1 file": the weekly series used in revision 1 (data/google_trends_earbuds_india.csv). Its origin could
+    not be verified (it follows the seasonal curve of the synthetic fallback in the original fetch script), so it is
+    used only for comparison in the keyword-relevance analysis.
+    """
+    old = pd.read_csv(DATA / "google_trends_earbuds_india.csv", parse_dates=["Date"]).set_index("Date").iloc[:, 0].astype(float)
+    if name == "revision-1 file":
+        return old.rename("GT")
+    import trends_io
+    kw = {"earbuds india": "earbuds", "smart watches": "smartwatch"}[name]
+    m = trends_io.load_folder(DATA / "trends_india")[kw]
+    g = trends_io.monthly_to_weekly(m, old.index, "interp").round(2)
+    g.index.name = "Date"
+    return g.rename("GT")
 
 
 def _week_start(d):

@@ -1,0 +1,1 @@
+tables: ['beta', 'beta_stdcal', 'dgp', 'noise', 'keywords', 'altkw', 'envs', 'power', 'rev2_keyword_relevance_india', 'rev2_keyword_relevance_brazil', 'olist']

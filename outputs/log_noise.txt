@@ -1,0 +1,6 @@
+noise 0 60
+noise 10 60
+noise 20 60
+noise 30 60
+noise 40 60
+noise 50 60

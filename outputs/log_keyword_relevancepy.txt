@@ -1,0 +1,28 @@
+                                      keyword  months   mean    cv  r_level_vs_earbuds  r_change_vs_earbuds  r_deviation_vs_earbuds  share_var_month_of_year  r_change_vs_usb_cable peak_2023 peak_2024 peak_2025
+0                                     earbuds      37  84.03  0.10                1.00                 1.00                    1.00                     0.50                   0.37       Oct       Sep       Dec
+1                                  hdmi cable      37  85.00  0.11                0.57                 0.41                    0.35                     0.60                   0.36       Oct       Oct       Oct
+2                                  smartwatch      37  24.24  0.76               -0.02                 0.05                   -0.21                     0.35                   0.09       Oct       Jan       Oct
+3                                 usb c cable      37  63.35  0.23                0.41                 0.40                    0.28                     0.18                   0.82       Oct       Oct       Dec
+4                                   usb cable      37  66.05  0.14                0.61                 0.37                    0.50                     0.26                   1.00       Jul       Oct       Dec
+5                                wifi adapter      37  82.76  0.08                0.49                 0.39                    0.10                     0.74                   0.36       Aug       Aug       Jul
+6                                 wifi dongle      37  80.73  0.08                0.30                 0.34                   -0.02                     0.60                   0.45       Jun       Aug       Jul
+7  earbuds (weekly, revision 1, monthly mean)      37  50.29  0.55               -0.05                 0.04                   -0.12                     0.97                   0.12       Nov       Jan       Jan
+category        computers_accessories  electronics  telephony  watches_gifts
+keyword                                                                     
+black friday                     0.36         0.14       0.53           0.34
+cabo hdmi                        0.03         0.43      -0.11          -0.20
+cabo usb                        -0.08         0.10      -0.18          -0.07
+celular                         -0.13         0.20      -0.04           0.01
+fone de ouvido                  -0.45        -0.02      -0.15          -0.19
+mouse                            0.25         0.29       0.31           0.27
+relógio                         -0.42        -0.12      -0.27          -0.12
+category        computers_accessories  electronics  telephony  watches_gifts
+keyword                                                                     
+black friday                    -0.55         0.06      -0.33          -0.05
+cabo hdmi                        0.13        -0.03      -0.24          -0.45
+cabo usb                         0.40         0.30       0.05          -0.35
+celular                          0.05         0.52      -0.15          -0.10
+fone de ouvido                   0.01         0.54       0.19           0.26
+mouse                           -0.08         0.09      -0.15          -0.43
+relógio                         -0.26         0.28      -0.01          -0.05
+{'india_months': ['2023-02-01', '2026-02-01', 37], 'brazil_months': ['2017-02', '2018-07', 18], 'sampling_noise_rel_sd': {}}

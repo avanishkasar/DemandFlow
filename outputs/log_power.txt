@@ -1,0 +1,4 @@
+power_xgb 0 40
+power_xgb 10 40
+power_xgb 20 40
+power_xgb 30 40

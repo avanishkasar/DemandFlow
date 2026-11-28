@@ -1,0 +1,16 @@
+calcheck 0 160
+calcheck 10 160
+calcheck 20 160
+calcheck 30 160
+calcheck 40 160
+calcheck 50 160
+calcheck 60 160
+calcheck 70 160
+calcheck 80 160
+calcheck 90 160
+calcheck 100 160
+calcheck 110 160
+calcheck 120 160
+calcheck 130 160
+calcheck 140 160
+calcheck 150 160

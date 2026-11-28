@@ -1,31 +1,33 @@
-# DemandFlow – revision 1 reproduction package (RINENG-D-26-22476)
+# DemandFlow – revision 2 reproduction package (RINENG-D-26-22476)
 
-This folder reproduces every number, table and figure in the revised manuscript
-"Search-Aware E-Commerce Demand Forecasting with Google Trends: A Leakage-Free Evaluation under Controlled Simulation".
+Reproduces every number, table and figure of the revised manuscript
+"When do Google Trends features improve e-commerce demand forecasts? A leakage-free evaluation with negative controls, controlled simulation and a real-data check".
 
 ## Contents
 | File | Purpose |
 |---|---|
-| `data/amazon.csv` | Amazon India product catalogue (input; sets category scale and base price) |
-| `data/google_trends_earbuds_india.csv`, `data/google_trends_smart_watches.csv` | Real weekly Google Trends series, India (inputs) |
-| `sim.py` | Controlled demand simulator and sale calendar (Section 3.3, Eq. 1, Table 3) |
-| `pipeline.py` | Leakage-free features, models, rolling-origin evaluation, bootstrap CIs, Diebold–Mariano test |
-| `select_sarima.py` | SARIMA specification selection on the training window |
-| `run_main.py` | Main experiment (seed 42, beta = 0.2): Tables 6–8 |
-| `run_replications.py` | 100 replications over beta (Table 9, Fig. 11) and 110 sensitivity runs (Fig. 12) |
-| `decision_modules.py` | Launch-window evaluation, counterfactual calendar, price scenarios (Sections 4.7–4.8) |
-| `leakage_audit.py` | Re-runs the ORIGINAL pipeline and removes the leaking features (Table 5) |
-| `summarize.py` | Collects all quoted numbers into `outputs/numbers.json` and tables into `outputs/tables.xlsx` |
-| `make_figures.py` | Draws every revised figure into `figures/` |
-| `run_all.py` | Runs everything in order |
-| `outputs/` | All simulated data, model inputs, test-period forecasts, metrics and test results (CSV/XLSX/JSON) |
+| `data/amazon.csv` | Amazon India product catalogue (sets category scale) |
+| `data/google_trends_earbuds_india.csv`, `data/google_trends_smart_watches.csv` | Revision-1 weekly files. **Origin unverified** (they follow the synthetic fallback curve of the original fetch script); used only for comparison, never to drive an experiment |
+| `data/trends_india/*.csv`, `data/trends_brazil/*.csv` | Google Trends downloads for revision 2 (monthly values); `trends_india/earbuds.csv` drives the simulator after interpolation to weeks (`sim.load_trends`) |
+| `data/olist/` | Olist Brazilian E-Commerce Public Dataset (Kaggle, CC BY-NC-SA 4.0) |
+| `sim.py`, `sim2.py` | Demand simulator (reference setting; alternative mechanisms, structures, synthetic search histories, sampling noise) |
+| `trends_io.py` | Reads Google Trends exports; maps monthly values to weeks without look-ahead |
+| `pipeline.py` | Leakage-free features (incl. event-relative calendar), models, rolling origin, bootstrap CIs, DM test |
+| `stats_rev2.py` | Paired t CIs, Wilcoxon, TOST equivalence (delta = 0.5), Holm, Clark–West, variance components |
+| `select_sarima.py`, `run_main.py` | SARIMA selection; illustrative run (Tables 8–10) |
+| `run_rev2.py` | Revision-2 experiments: `beta`, `beta_stdcal`, `dgp`, `envs`, `noise`, `keywords`, `altkw`, `power` |
+| `olist.py` | Real-data check on Olist (Table 14) |
+| `keyword_relevance.py` | Keyword relevance (Table 2) and Olist keyword correlations |
+| `launch_exante.py` | Launch window chosen in advance (Appendix A) |
+| `leakage_audit.py` | Audit of the original pipeline (Table 5) |
+| `summarize2.py` | Collects all quoted numbers into `outputs/numbers2.json` and tables into `outputs/tables_rev2.xlsx` |
+| `make_figures2.py`, `make_graphical_abstract2.py` | All figures and the graphical abstract |
+| `outputs/`, `outputs_r1/` | All results (CSV/XLSX/JSON); revision-1 SARIMA results reused for the coupling grid |
 
 ## Reproduce
 ```
 pip install -r requirements.txt
 python run_all.py            # full run
-python run_all.py --quick    # main experiment + figures only
+python run_all.py --quick    # illustrative run, Olist check, summary and figures
 ```
-Random seeds: simulator seeds 42 (main) and 1–20 (replications); XGBoost random_state = 42.
-`leakage_audit.py` reads the original files `data/processed/merged_sales_trends.csv` and
-`data/processed/synthetic_weekly_sales.csv` from the root of the DemandFlow repository.
+Seeds: simulator 42 (illustrative run), 1–20 (replications), 1000 (pilot tuning), 5001–5010 and 9001–9030 (synthetic search histories); XGBoost random_state = 42.

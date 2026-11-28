@@ -1,0 +1,10 @@
+beta 0 100
+beta 10 100
+beta 20 100
+beta 30 100
+beta 40 100
+beta 50 100
+beta 60 100
+beta 70 100
+beta 80 100
+beta 90 100
