@@ -14,4 +14,4 @@
 Start with Prophet for quick baseline, then try XGBoost with
 engineered features. Use LSTM only if data volume > 1000 points.
 
-<!-- 2026-11-28T13:25:52 -->
+<!-- 2026-11-28T13:25:59 -->
