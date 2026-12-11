@@ -1,5 +1,5 @@
-"""Collects every number quoted in the revision-2 manuscript and response letter (outputs/numbers2.json)
-and writes all tables to outputs/tables_rev2.xlsx."""
+"""Collects every number quoted in the revision-2 manuscript and response letter (outputs/numbers3.json)
+and writes all tables to outputs/tables_rev3.xlsx."""
 import json, os, platform
 import numpy as np, pandas as pd
 import sim, stats_rev2 as SR
@@ -13,7 +13,7 @@ f1 = lambda x: f"{x:.1f}"; f2 = lambda x: f"{x:.2f}"; f0 = lambda x: f"{x:.0f}"
 base = sim.load_base_demand()
 N["nprod"] = {k: v["n_products"] for k, v in base.items()}
 gt = {}
-for key, kw in (("e", "earbuds india"), ("s", "smart watches")):
+for key, kw in (("e", "earbuds india"), ("e2", "earbuds india (download 2)")):
     g = sim.load_trends(kw)
     peaks = []
     for yr in (2023, 2024, 2025):
@@ -32,7 +32,7 @@ N["data"] = {"weeks": int(feat.Date.nunique()), "rows": len(feat), "first": feat
              "train_weeks": info["train0_weeks"], "train_rows": info["n_train0_rows"]}
 sel = pd.read_csv(o + "sarima_selection.csv")
 orig = sel[(sel.order == "(1, 1, 1)") & (sel.seasonal_order == "(1, 1, 1, 52)")].iloc[0]
-_top = sel.iloc[0]
+_top = sel[sel.mean_AIC > 10].iloc[0]   # non-degenerate likelihoods only (seasonal AR/MA terms give AIC < 10)
 N["sarima"] = {"ncand": len(sel), "selmape": f1(_top.val_MAPE), "origmape": f1(orig.val_MAPE),
                "order": str(_top.order).replace(" ", ""), "sorder": str(_top.seasonal_order).replace(" ", "").rsplit(",", 1)[0] + ")",
                "drift": isinstance(_top.trend, str) and _top.trend == "c"}
@@ -92,7 +92,8 @@ def pair_table(df, group, pairs):
         t.attrs["holm_family"] = len(flat)
     return t
 
-PAIRS = [("XGB_B", "XGB_A", "MAPE"), ("Ridge_B", "Ridge_A", "MAPE"), ("XGB_B", "XGB_B_placeboGT", "MAPE"), ("Ridge_B", "Ridge_B_placeboGT", "MAPE")]
+PAIRS = [("XGB_B", "XGB_A", "MAPE"), ("Ridge_B", "Ridge_A", "MAPE"), ("XGB_B", "XGB_B_placeboGT", "MAPE"), ("Ridge_B", "Ridge_B_placeboGT", "MAPE"),
+         ("XGB_B", "XGB_B_placeboSyn", "MAPE"), ("Ridge_B", "Ridge_B_placeboSyn", "MAPE")]
 tabs = {}
 if ex("rev2_beta.csv"):
     rb = pd.read_csv(o + "rev2_beta.csv"); rb["beta"] = rb["beta"].astype(float)
@@ -103,16 +104,16 @@ if ex("rev2_beta.csv"):
     ts = pair_table(std.sort_values(["beta", "seed"]), "beta", PAIRS); tabs["beta_stdcal"] = ts; N["beta_std"] = ts.to_dict("records")
 if ex("rev2_calcheck.csv"):
     d = pd.read_csv(o + "rev2_calcheck.csv")
-    t = pair_table(d, "scenario", [("Ridge_B", "Ridge_A", "MAPE"), ("Ridge_B", "Ridge_B_placeboGT", "MAPE")])
+    t = pair_table(d, "scenario", [("Ridge_B", "Ridge_A", "MAPE"), ("Ridge_B", "Ridge_B_placeboGT", "MAPE"), ("Ridge_B", "Ridge_B_placeboSyn", "MAPE")])
     tabs["calcheck"] = t; N["calcheck"] = t.to_dict("records")
-for name in ("dgp", "noise", "keywords", "altkw"):
+for name in ("dgp", "noise", "keywords", "altkw", "sens"):
     if ex(f"rev2_{name}.csv"):
         d = pd.read_csv(o + f"rev2_{name}.csv")
         extra = [("XGB_B", "XGB_B_mismatched", "MAPE"), ("Ridge_B", "Ridge_B_mismatched", "MAPE")] if name == "keywords" else []
         metric_pairs = PAIRS + extra
         if name == "dgp":   # Poisson scenario evaluated with WAPE
             t = pair_table(d, "scenario", metric_pairs)
-            tw = pair_table(d[d.scenario.str.contains("Poisson")], "scenario", [(a, b, "WAPE") for a, b, _ in PAIRS])
+            tw = pair_table(d[d.scenario.str.contains("Poisson")], "scenario", [(a, b, "WAPE") for a, b, _ in PAIRS[:4]])
             if len(tw): t = t.merge(tw[[c for c in tw.columns if ":" in c] + ["scenario"]], on="scenario", how="left", suffixes=("", "_wape"))
         else:
             t = pair_table(d, "scenario", metric_pairs)
@@ -121,7 +122,8 @@ if ex("rev2_envs.csv"):
     e = pd.read_csv(o + "rev2_envs.csv")
     vc = {}
     for sc, x in e.groupby("scenario"):
-        for a, b in (("XGB_B", "XGB_A"), ("Ridge_B", "Ridge_A"), ("XGB_B", "XGB_B_placeboGT"), ("Ridge_B", "Ridge_B_placeboGT")):
+        for a, b in (("XGB_B", "XGB_A"), ("Ridge_B", "Ridge_A"), ("XGB_B", "XGB_B_placeboGT"), ("Ridge_B", "Ridge_B_placeboGT"),
+                     ("XGB_B", "XGB_B_placeboSyn"), ("Ridge_B", "Ridge_B_placeboSyn")):
             x = x.assign(d=x[f"{a}_MAPE"] - x[f"{b}_MAPE"])
             v = SR.variance_components(x, "d", "history")
             vc[f"{sc}|{a}|{b}"] = {k: (list(v_) if isinstance(v_, tuple) else v_) for k, v_ in v.items()}
@@ -155,16 +157,40 @@ if ex("olist_metrics.csv"):
     N["olist"] = {"metrics": {m: {k: float(om.loc[m, k]) for k in om.columns} for m in om.index},
                   "dm": pd.read_csv(o + "olist_dm.csv").to_dict("records"), "info": json.load(open(o + "olist_info.json"))}
     tabs["olist"] = om.reset_index()
+    # revision 3: paired weekly differences in absolute percentage error (mean over the four categories per week)
+    import pipeline as P
+    op = pd.read_csv(o + "olist_test_predictions.csv")
+    rows = []
+    for a, b in [("Ridge_B", "Ridge_A"), ("XGB_B", "XGB_A"), ("Ridge_B", "Ridge_B_placeboGT"), ("XGB_B", "XGB_B_placeboGT"),
+                 ("Ridge_B", "Ridge_B_mismatched"), ("XGB_B", "XGB_B_mismatched"), ("Ridge_B_blackfriday", "Ridge_A"),
+                 ("XGB_B_blackfriday", "XGB_A")]:
+        st = SR.paired_weekly(P.weekly_loss(op, a) - P.weekly_loss(op, b))
+        rows.append({"model_1": a, "model_2": b, **st})
+    tp = pd.DataFrame(rows); tabs["olist_paired"] = tp; N["olist"]["paired"] = tp.to_dict("records")
+
+# measured Google Trends sampling variability: two downloads of the same weekly query (revision 3)
+mn = {}
+for k in sim.WEEKLY_KEYWORDS:
+    a, b = sim.load_weekly(k, 1), sim.load_weekly(k, 2)
+    rel = (b - a) / ((a + b) / 2)
+    mn[k] = {"weeks": len(a), "mean": float(a.mean()), "cv": float(a.std() / a.mean()), "sd_rel_diff": float(rel.std()),
+             "per_download_sd": float(rel.std() / np.sqrt(2)), "max_abs_diff": float((b - a).abs().max()),
+             "share_weeks_identical": float((a == b).mean()), "corr": float(np.corrcoef(a, b)[0, 1]),
+             "acf1": float(a.autocorr(1))}
+N["measured_noise"] = mn
+tabs["measured_noise"] = pd.DataFrame(mn).T.reset_index()
+if ex("check_timing.json"):
+    N["timing"] = json.load(open(o + "check_timing.json"))
 
 # fitted model for synthetic search histories (Section 3.3)
 try:
     import sim2, sim as _sim
-    _m = sim2.fit_search_model(_sim.load_trends("earbuds india"))  # real "earbuds" series, interpolated to weeks
+    _m = sim2.fit_search_model(_sim.load_trends("earbuds india"))  # weekly "earbuds" export (download 1)
     N["search_model"] = {k: float(np.asarray(_m[k]).ravel()[0]) for k in ("r2", "phi", "sd")}
 except Exception as _e:
     N["search_model"] = {"error": str(_e)}
-json.dump(N, open(o + "numbers2.json", "w"), indent=1, default=str)
-with pd.ExcelWriter(o + "tables_rev2.xlsx") as xw:
+json.dump(N, open(o + "numbers3.json", "w"), indent=1, default=str)
+with pd.ExcelWriter(o + "tables_rev3.xlsx") as xw:
     for k, v in tabs.items():
         v.to_excel(xw, sheet_name=k[:31], index=False)
 print("tables:", list(tabs))

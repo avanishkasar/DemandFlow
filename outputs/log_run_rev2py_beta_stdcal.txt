@@ -1,10 +1,5 @@
-beta_ridge_stdcal 0 100
-beta_ridge_stdcal 10 100
-beta_ridge_stdcal 20 100
-beta_ridge_stdcal 30 100
-beta_ridge_stdcal 40 100
-beta_ridge_stdcal 50 100
-beta_ridge_stdcal 60 100
-beta_ridge_stdcal 70 100
-beta_ridge_stdcal 80 100
-beta_ridge_stdcal 90 100
+beta_ridge_stdcal 0 50
+beta_ridge_stdcal 10 50
+beta_ridge_stdcal 20 50
+beta_ridge_stdcal 30 50
+beta_ridge_stdcal 40 50

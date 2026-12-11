@@ -1,0 +1,7 @@
+input,weekly export: last day used (days before forecast week),monthly-only keyword: last day used
+GT_lag1,1,last day of the latest month complete before week t-1 ends
+GT_lag2,8,last day of the latest month complete before week t-2 ends
+GT_lag3,15,last day of the latest month complete before week t-3 ends
+GT_lag4,22,last day of the latest month complete before week t-4 ends
+GT_momentum (lag1 - lag3),1,as GT_lag1
+GT_acceleration (lag1 - 2 lag2 + lag3),1,as GT_lag1

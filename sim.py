@@ -46,24 +46,36 @@ def load_base_demand():
 
 
 def load_trends(name="earbuds india"):
-    """Weekly search series used to drive the simulator (revision 2).
+    """Weekly search series used by the simulator (revision 3).
 
-    "earbuds india" / "smart watches": real Google Trends downloads for India ("earbuds", "smartwatch"; web search,
-    Feb 2023 - Feb 2026). Google Trends returned monthly values, so they are interpolated linearly between mid-month
-    points onto the weekly grid of the study (26 Feb 2023 - 22 Feb 2026, weeks starting on Sunday).
+    "earbuds india": the raw weekly Google Trends export for "earbuds" (India), first download (see load_weekly).
+    It drives simulated demand and, lagged by one to four complete weeks, it is what the forecasting models see.
+    "earbuds india (download 2)": a second, independent download of the same query (measured sampling noise).
     "revision-1 file": the weekly series used in revision 1 (data/google_trends_earbuds_india.csv). Its origin could
     not be verified (it follows the seasonal curve of the synthetic fallback in the original fetch script), so it is
     used only for comparison in the keyword-relevance analysis.
     """
-    old = pd.read_csv(DATA / "google_trends_earbuds_india.csv", parse_dates=["Date"]).set_index("Date").iloc[:, 0].astype(float)
     if name == "revision-1 file":
-        return old.rename("GT")
+        old = pd.read_csv(DATA / "google_trends_earbuds_india.csv", parse_dates=["Date"]).set_index("Date").iloc[:, 0]
+        return old.astype(float).rename("GT")
+    if name == "earbuds india":
+        return load_weekly("earbuds", 1)
+    if name == "earbuds india (download 2)":
+        return load_weekly("earbuds", 2)
+    raise ValueError(name)
+
+
+WEEKLY = DATA / "trends_india" / "weekly"     # raw weekly Google Trends exports (revision 3), see data/MANIFEST.md
+WEEKLY_KEYWORDS = ("earbuds", "usb cable", "hdmi cable")
+
+
+def load_weekly(keyword, download=1):
+    """Raw weekly Google Trends export for India (web search, All categories, 26 Feb 2023 - 22 Feb 2026).
+    Each value describes the week Sunday-Saturday that starts on its date, so it is complete when that week ends."""
     import trends_io
-    kw = {"earbuds india": "earbuds", "smart watches": "smartwatch"}[name]
-    m = trends_io.load_folder(DATA / "trends_india")[kw]
-    g = trends_io.monthly_to_weekly(m, old.index, "interp").round(2)
-    g.index.name = "Date"
-    return g.rename("GT")
+    _, s = trends_io.read_trends_csv(WEEKLY / f"{keyword.replace(' ', '_')}_download{download}.csv")
+    s.index.name = "Date"
+    return s.rename("GT")
 
 
 def _week_start(d):

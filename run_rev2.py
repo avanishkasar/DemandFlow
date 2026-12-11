@@ -1,4 +1,16 @@
-"""Revision-2 experiments.
+"""Revision-2/3 experiments.
+
+Revision 3 (temporal validity): every experiment separates
+  * the search series that GENERATES simulated demand (the "true" search interest), from
+  * the search series the forecasting MODELS see, which holds only values complete before each forecast week:
+      - weekly Google Trends exports (earbuds, usb cable, hdmi cable): the weekly values themselves, used with lags
+        of one to four complete weeks;
+      - keywords that Google Trends exported only monthly (wifi adapter, usb c cable, wifi dongle, smartwatch):
+        demand follows a smooth weekly path interpolated between mid-month points, but the models see only the
+        value of the last calendar month that is complete before the forecast week (trends_io.monthly_to_weekly,
+        mode "exante"); no interpolated value ever enters a model.
+  Each run also has a non-circular placebo (placeboSyn): an independent synthetic history drawn from a
+  calendar + AR(1) model fitted to the training weeks of the model-visible series only (pipeline.run_once).
 
   python run_rev2.py beta_ridge   ridge models of the 100-run coupling grid, rerun with one-hot categories
   python run_rev2.py dgp          alternative search-demand relationships and demand structures (Sect. 4.6)
@@ -17,23 +29,43 @@ from multiprocessing import Pool
 import sim, sim2, pipeline as P
 
 OUT = "outputs/"
-PAIRS = [("XGB_B", "XGB_A"), ("Ridge_B", "Ridge_A"), ("XGB_B", "XGB_B_placeboGT"), ("Ridge_B", "Ridge_B_placeboGT")]
+PAIRS = [("XGB_B", "XGB_A"), ("Ridge_B", "Ridge_A"), ("XGB_B", "XGB_B_placeboGT"), ("Ridge_B", "Ridge_B_placeboGT"),
+         ("XGB_B", "XGB_B_placeboSyn"), ("Ridge_B", "Ridge_B_placeboSyn")]
 GT_EARBUDS = sim.load_trends("earbuds india")
 FEATS_A_EVENT, FEATS_B_EVENT = list(P.FEATS_A), list(P.FEATS_B)
 SEARCH_MODEL = sim2.fit_search_model(GT_EARBUDS)
 
 
 def india_keywords():
-    """Real India keywords downloaded from Google Trends (one CSV per keyword in data/trends_india/)."""
+    """Real India keywords: {keyword: (series that generates demand, series the models see)}.
+    Weekly exports are used as they are for both. Monthly-only exports: demand follows the mid-month interpolation,
+    models see the last complete month (no look-ahead)."""
     import trends_io
-    kws = trends_io.load_folder("data/trends_india")
-    # monthly exports -> smooth weekly series on the simulation calendar (mid-month linear interpolation)
-    return {k: (trends_io.monthly_to_weekly(v, GT_EARBUDS.index, "interp") if v.attrs.get("freq") == "M" else v)
-            for k, v in kws.items()}
+    out = {k: (sim.load_weekly(k, 1), sim.load_weekly(k, 1)) for k in sim.WEEKLY_KEYWORDS}
+    for k, v in trends_io.load_folder("data/trends_india").items():
+        if k in out or "#" in k:
+            continue
+        out[k] = (trends_io.monthly_to_weekly(v, GT_EARBUDS.index, "interp"),
+                  trends_io.monthly_to_weekly(v, GT_EARBUDS.index, "exante"))
+    return out
 
 
-def tune_for(kw, use_xgb=True, pilot_seed=1000):
+def earbuds_monthly_view():
+    """Sensitivity (a): the models see only the last complete month of the monthly "earbuds" export."""
+    import trends_io
+    m = trends_io.load_folder("data/trends_india")["earbuds"]
+    return trends_io.monthly_to_weekly(m, GT_EARBUDS.index, "exante")
+
+
+def split(kw_map):
+    """{name: (dgp, model)} or {category: (dgp, model)} -> two dicts."""
+    return {k: v[0] for k, v in kw_map.items()}, {k: v[1] for k, v in kw_map.items()}
+
+
+def tune_for(kw, use_xgb=True, pilot_seed=1000, model_search=None):
     sales, g = sim2.simulate2(seed=pilot_seed, **kw)
+    if model_search is not None:
+        g = {c: model_search[c].loc[g[c].index] for c in g} if isinstance(g, dict) else model_search.loc[g.index]
     df = P.build_features(sales, g)
     dates = np.sort(df.Date.unique()); tr = df[df.Date < dates[-kw.get("test_weeks", 52)]]
     out = {"ridge_alpha": {"A": P.tune_ridge(tr, P.FEATS_A), "B": P.tune_ridge(tr, P.FEATS_B)}}
@@ -75,10 +107,13 @@ def job(args):
         search = sim2.generate_search(SEARCH_MODEL, dates, opts["synthetic_history"])
     sales, g = sim2.simulate2(seed=seed, search=search, **kw)
     g_model = g
-    if opts.get("noise_sd"):                                # the model sees a different Trends sample
-        g_model = sim2.add_sampling_noise(g, opts["noise_sd"], seed + 777)
+    if opts.get("model_search") is not None:                # what the models can see (complete periods only)
+        ms = opts["model_search"]
+        g_model = {c: ms[c].loc[g[c].index] for c in g} if isinstance(g, dict) else ms.loc[g.index]
+    if opts.get("noise_sd"):                                # assumed sampling noise added to the model-visible copy
+        g_model = sim2.add_sampling_noise(g_model, opts["noise_sd"], seed + 777)
     alt = opts.get("alt_search")
-    out, imp, info, df = P.run_once(sales, g_model, with_stats=bool(opts.get("stats")), stat_models=("SARIMA_sel", "SARIMAX"), placebo=True, use_xgb=opts.get("use_xgb", True),
+    out, imp, info, df = P.run_once(sales, g_model, with_stats=bool(opts.get("stats")), stat_models=("SARIMA_sel", "SARIMAX"), placebo=True, placebo_seed=seed + 4242, use_xgb=opts.get("use_xgb", True),
                                     test_weeks=kw.get("test_weeks", 52), alt_search=alt, **params)
     row = {"scenario": scen, "seed": seed, "history": opts.get("synthetic_history"), "_alt": list((alt or {}).keys())}
     row.update({k: v for k, v in kw.items() if not isinstance(v, (dict, pd.Series))})
@@ -86,7 +121,14 @@ def job(args):
 
 
 def run(jobs, name):
-    rows = []
+    # resumable: jobs whose (scenario, seed, history) row is already in the output file are not run again
+    f = f"{OUT}rev2_{name}.csv"
+    rows = pd.read_csv(f).to_dict("records") if os.path.exists(f) and os.environ.get("RESUME") else []
+    done = {(r["scenario"], int(r["seed"]), None if pd.isna(r.get("history")) else int(r["history"])) for r in rows}
+    key = lambda j: (j[0], int(j[1]), j[4].get("synthetic_history"))
+    jobs = [j for j in jobs if key(j) not in done]
+    if not jobs:
+        return pd.DataFrame(rows)
     with Pool(2) as pool:
         for i, r in enumerate(pool.imap_unordered(job, jobs)):
             rows.append(r)
@@ -96,11 +138,11 @@ def run(jobs, name):
     return pd.DataFrame(rows)
 
 
-def tuned(name, kw, use_xgb=True):
+def tuned(name, kw, use_xgb=True, model_search=None):
     f = f"{OUT}rev2_tuning.json"
     t = json.load(open(f)) if os.path.exists(f) else {}
     if name not in t:
-        t[name] = tune_for(kw, use_xgb)
+        t[name] = tune_for(kw, use_xgb, model_search=model_search)
         json.dump(t, open(f, "w"), indent=1)
     return t[name]
 
@@ -116,9 +158,9 @@ if __name__ == "__main__":
                 jobs.append((f"beta={beta}", seed, {"beta": beta}, {}, {"stats": True}))
         run(jobs, "beta")
     elif which == "beta_stdcal":
-        # Table 7: ridge regression and XGBoost with the revision-1 calendar (no event-relative indicators)
+        # Table 7: ridge regression and XGBoost with the revision-1 calendar (no event-relative indicators); 10 replications per β in revision 3 (seeds 1–10)
         for beta in (0.0, 0.1, 0.2, 0.3, 0.4):
-            for seed in range(1, 21):
+            for seed in range(1, 11):
                 jobs.append((f"beta={beta}", seed, {"beta": beta}, {}, {"stdcal": True}))
         run(jobs, "beta_ridge_stdcal_check" if "--check" in sys.argv else "beta_ridge_stdcal")
     elif which == "dgp":
@@ -148,37 +190,55 @@ if __name__ == "__main__":
                     jobs.append((f"beta={beta}", seed, {"beta": beta}, prm, {"synthetic_history": 5000 + h}))
         run(jobs, "envs")
     elif which == "noise":
+        # ASSUMED sampling noise: proportional Gaussian error, drawn independently for every week, added only to the
+        # copy of the search series that the models see (never to demand), before features are built.
         sd = float(sys.argv[2]) if len(sys.argv) > 2 else 0.10
         prm = tuned("envs:beta=0.2", {"beta": 0.2})
         for nsd in sorted({0.05, sd, 0.20}):
             for seed in range(1, 21):
                 jobs.append((f"noise_sd={nsd:.3f}", seed, {"beta": 0.2}, prm, {"noise_sd": nsd}))
         run(jobs, "noise")
+    elif which == "sens":
+        # Sensitivity analyses requested in round 3 (20 replications each, beta = 0 and 0.2):
+        #  (a) monthly view: demand follows the weekly earbuds series, models see only the last complete month;
+        #  (b) measured noise: demand from download 1, models see download 2 of the same query.
+        views = {"weekly (main)": None, "last complete month": earbuds_monthly_view(),
+                 "second download": sim.load_trends("earbuds india (download 2)")}
+        for beta in (0.0, 0.2):
+            prm = tuned(f"envs:beta={beta}", {"beta": beta})
+            for vname, ms in views.items():
+                for seed in range(1, 21):
+                    jobs.append((f"{vname}|beta={beta}", seed, {"beta": beta}, prm, {"model_search": ms}))
+        run(jobs, "sens")
     elif which == "keywords":
-        kws = india_keywords()
-        matched = {"USBCables": kws["usb cable"], "HDMICables": kws["hdmi cable"], "WirelessUSBAdapters": kws["wifi adapter"]}
+        dgp, mod = split(india_keywords())
+        cmap = {"USBCables": "usb cable", "HDMICables": "hdmi cable", "WirelessUSBAdapters": "wifi adapter"}
+        matched = {c: dgp[k] for c, k in cmap.items()}
+        matched_view = {c: mod[k] for c, k in cmap.items()}
         earb = {c: GT_EARBUDS for c in matched}
         for beta in (0.0, 0.2):
             kw = {"beta": beta}
-            prm = tuned(f"keywords:beta={beta}", {**kw, "search": matched})
+            prm = tuned(f"keywords:beta={beta}", {**kw, "search": matched}, model_search=matched_view)
             for seed in range(1, 21):
-                jobs.append((f"matched, beta={beta}", seed, kw, prm, {"search": matched, "alt_search": {"mismatched": earb}}))
+                jobs.append((f"matched, beta={beta}", seed, kw, prm, {"search": matched, "model_search": matched_view,
+                                                                     "alt_search": {"mismatched": earb}}))
         run(jobs, "keywords")
     elif which == "altkw":
-        kws = india_keywords()
         prm = tuned("envs:beta=0.2", {"beta": 0.2})
-        for name, g in kws.items():
+        for name, (gd, gm) in india_keywords().items():
             for seed in range(1, 11):
-                jobs.append((f"keyword={name}", seed, {"beta": 0.2}, prm, {"search": g}))
+                jobs.append((f"keyword={name}", seed, {"beta": 0.2}, prm, {"search": gd, "model_search": gm}))
         run(jobs, "altkw")
     elif which == "calcheck":
         # Section 4.3: does an incomplete (sale-weeks-only) calendar make search look useful when beta = 0?
-        # Every real India keyword, plus the unverified revision-1 file as a strongly seasonal comparison series.
-        kws = dict(india_keywords()); kws["revision-1 file"] = sim.load_trends("revision-1 file")
-        for name, g in kws.items():
+        # Every real India keyword (model-visible version), plus the unverified revision-1 file as a strongly
+        # seasonal comparison series.
+        kws = dict(india_keywords()); r1 = sim.load_trends("revision-1 file"); kws["revision-1 file"] = (r1, r1)
+        for name, (gd, gm) in kws.items():
             for cal in ("event", "std"):
                 for seed in range(1, 11):
-                    jobs.append((f"{cal}|{name}", seed, {"beta": 0.0}, {}, {"search": g, "stdcal": cal == "std", "use_xgb": False}))
+                    jobs.append((f"{cal}|{name}", seed, {"beta": 0.0}, {}, {"search": gd, "model_search": gm,
+                                                                         "stdcal": cal == "std", "use_xgb": False}))
         run(jobs, "calcheck")
     elif which == "power_xgb":
         prm = tuned("envs:beta=0.2", {"beta": 0.2})

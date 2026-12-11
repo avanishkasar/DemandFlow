@@ -1,8 +1,8 @@
 {
  "dgp:Reference (linear, multiplicative)": {
   "ridge_alpha": {
-   "A": 10,
-   "B": 1
+   "A": 100,
+   "B": 100
   },
   "xgb_params_a": {
    "n_estimators": 100,
@@ -10,15 +10,15 @@
    "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
-   "min_child_weight": 1,
+   "min_child_weight": 5,
    "random_state": 42,
    "n_jobs": 1,
    "verbosity": 0
   },
   "xgb_params_b": {
    "n_estimators": 100,
-   "max_depth": 2,
-   "learning_rate": 0.05,
+   "max_depth": 3,
+   "learning_rate": 0.1,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
    "min_child_weight": 1,
@@ -29,7 +29,7 @@
  },
  "dgp:Saturating link": {
   "ridge_alpha": {
-   "A": 100,
+   "A": 1,
    "B": 1
   },
   "xgb_params_a": {
@@ -38,18 +38,18 @@
    "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
-   "min_child_weight": 1,
+   "min_child_weight": 5,
    "random_state": 42,
    "n_jobs": 1,
    "verbosity": 0
   },
   "xgb_params_b": {
    "n_estimators": 100,
-   "max_depth": 2,
-   "learning_rate": 0.1,
+   "max_depth": 3,
+   "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
-   "min_child_weight": 5,
+   "min_child_weight": 1,
    "random_state": 42,
    "n_jobs": 1,
    "verbosity": 0
@@ -72,9 +72,9 @@
    "verbosity": 0
   },
   "xgb_params_b": {
-   "n_estimators": 100,
+   "n_estimators": 300,
    "max_depth": 2,
-   "learning_rate": 0.05,
+   "learning_rate": 0.1,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
    "min_child_weight": 1,
@@ -85,12 +85,12 @@
  },
  "dgp:Coincident (no lead)": {
   "ridge_alpha": {
-   "A": 1,
-   "B": 10
+   "A": 0.01,
+   "B": 1
   },
   "xgb_params_a": {
    "n_estimators": 100,
-   "max_depth": 2,
+   "max_depth": 3,
    "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
@@ -113,13 +113,13 @@
  },
  "dgp:Random lead 1-4 weeks": {
   "ridge_alpha": {
-   "A": 10,
-   "B": 100
+   "A": 1,
+   "B": 1
   },
   "xgb_params_a": {
    "n_estimators": 100,
-   "max_depth": 4,
-   "learning_rate": 0.05,
+   "max_depth": 6,
+   "learning_rate": 0.1,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
    "min_child_weight": 1,
@@ -129,11 +129,11 @@
   },
   "xgb_params_b": {
    "n_estimators": 100,
-   "max_depth": 6,
-   "learning_rate": 0.05,
+   "max_depth": 4,
+   "learning_rate": 0.1,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
-   "min_child_weight": 5,
+   "min_child_weight": 1,
    "random_state": 42,
    "n_jobs": 1,
    "verbosity": 0
@@ -141,21 +141,10 @@
  },
  "dgp:Drifting link (0 to 0.4)": {
   "ridge_alpha": {
-   "A": 10,
-   "B": 10
+   "A": 1,
+   "B": 1
   },
   "xgb_params_a": {
-   "n_estimators": 100,
-   "max_depth": 3,
-   "learning_rate": 0.05,
-   "subsample": 0.8,
-   "colsample_bytree": 0.8,
-   "min_child_weight": 1,
-   "random_state": 42,
-   "n_jobs": 1,
-   "verbosity": 0
-  },
-  "xgb_params_b": {
    "n_estimators": 100,
    "max_depth": 2,
    "learning_rate": 0.05,
@@ -165,11 +154,22 @@
    "random_state": 42,
    "n_jobs": 1,
    "verbosity": 0
+  },
+  "xgb_params_b": {
+   "n_estimators": 300,
+   "max_depth": 2,
+   "learning_rate": 0.05,
+   "subsample": 0.8,
+   "colsample_bytree": 0.8,
+   "min_child_weight": 1,
+   "random_state": 42,
+   "n_jobs": 1,
+   "verbosity": 0
   }
  },
  "dgp:Link disappears in test year": {
   "ridge_alpha": {
-   "A": 10,
+   "A": 100,
    "B": 100
   },
   "xgb_params_a": {
@@ -184,7 +184,7 @@
    "verbosity": 0
   },
   "xgb_params_b": {
-   "n_estimators": 100,
+   "n_estimators": 300,
    "max_depth": 2,
    "learning_rate": 0.05,
    "subsample": 0.8,
@@ -197,7 +197,7 @@
  },
  "dgp:Additive structure": {
   "ridge_alpha": {
-   "A": 100,
+   "A": 1,
    "B": 100
   },
   "xgb_params_a": {
@@ -206,14 +206,14 @@
    "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
-   "min_child_weight": 1,
+   "min_child_weight": 5,
    "random_state": 42,
    "n_jobs": 1,
    "verbosity": 0
   },
   "xgb_params_b": {
    "n_estimators": 100,
-   "max_depth": 4,
+   "max_depth": 3,
    "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
@@ -240,9 +240,9 @@
    "verbosity": 0
   },
   "xgb_params_b": {
-   "n_estimators": 100,
+   "n_estimators": 300,
    "max_depth": 2,
-   "learning_rate": 0.05,
+   "learning_rate": 0.1,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
    "min_child_weight": 1,
@@ -258,7 +258,7 @@
   },
   "xgb_params_a": {
    "n_estimators": 100,
-   "max_depth": 2,
+   "max_depth": 6,
    "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
@@ -268,12 +268,12 @@
    "verbosity": 0
   },
   "xgb_params_b": {
-   "n_estimators": 100,
-   "max_depth": 3,
+   "n_estimators": 300,
+   "max_depth": 2,
    "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
-   "min_child_weight": 5,
+   "min_child_weight": 1,
    "random_state": 42,
    "n_jobs": 1,
    "verbosity": 0
@@ -309,8 +309,8 @@
  },
  "envs:beta=0.2": {
   "ridge_alpha": {
-   "A": 10,
-   "B": 1
+   "A": 100,
+   "B": 100
   },
   "xgb_params_a": {
    "n_estimators": 100,
@@ -318,15 +318,15 @@
    "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
-   "min_child_weight": 1,
+   "min_child_weight": 5,
    "random_state": 42,
    "n_jobs": 1,
    "verbosity": 0
   },
   "xgb_params_b": {
    "n_estimators": 100,
-   "max_depth": 2,
-   "learning_rate": 0.05,
+   "max_depth": 3,
+   "learning_rate": 0.1,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
    "min_child_weight": 1,
@@ -338,7 +338,7 @@
  "keywords:beta=0.0": {
   "ridge_alpha": {
    "A": 100,
-   "B": 1
+   "B": 100
   },
   "xgb_params_a": {
    "n_estimators": 100,
@@ -366,7 +366,7 @@
  "keywords:beta=0.2": {
   "ridge_alpha": {
    "A": 100,
-   "B": 1
+   "B": 100
   },
   "xgb_params_a": {
    "n_estimators": 100,
@@ -374,18 +374,18 @@
    "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
-   "min_child_weight": 5,
+   "min_child_weight": 1,
    "random_state": 42,
    "n_jobs": 1,
    "verbosity": 0
   },
   "xgb_params_b": {
    "n_estimators": 100,
-   "max_depth": 2,
+   "max_depth": 6,
    "learning_rate": 0.05,
    "subsample": 0.8,
    "colsample_bytree": 0.8,
-   "min_child_weight": 5,
+   "min_child_weight": 1,
    "random_state": 42,
    "n_jobs": 1,
    "verbosity": 0

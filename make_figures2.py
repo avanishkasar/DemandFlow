@@ -1,4 +1,4 @@
-"""Figures for revision 2 (run after summarize2.py). Each figure is written to figures/ at 300 dpi."""
+"""Figures for revision 3 (revision-2 layout) (run after summarize2.py). Each figure is written to figures/ at 300 dpi."""
 import sys, json, os
 import numpy as np, pandas as pd
 import matplotlib
@@ -11,20 +11,20 @@ MF.OUT = "figures/"
 OUT = "figures/"
 o = "outputs/"
 C_S, C_N, C_R, C_ST = "#1b7837", "#7f7f7f", "#e08214", "#2166ac"
-N = json.load(open(o + "numbers2.json")) if os.path.exists(o + "numbers2.json") else {}
+N = json.load(open(o + "numbers3.json")) if os.path.exists(o + "numbers3.json") else {}
 
 
 def fig01_architecture():
     fig, ax = plt.subplots(figsize=(10, 6.6)); ax.set_xlim(0, 10); ax.set_ylim(0, 10.3); ax.axis("off")
     layers = [
-        (8.6, "1. INPUT LAYER", "#dbe9f6", ["Amazon India catalogue\n(category scale)", "Real Google Trends\nIndia: earbuds + category keywords\nBrazil: matched keywords",
+        (8.6, "1. INPUT LAYER", "#dbe9f6", ["Amazon India catalogue\n(category scale)", "Real Google Trends\nIndia: weekly exports (2 downloads)\n+ monthly keywords; Brazil: monthly",
                                              "Sale calendars (India, Brazil)\n+ Olist transactions (Brazil)"]),
         (6.25, "2. DATA LAYER", "#e3f1df", ["Simulator with known search effect β\n(linear, nonlinear, unstable,\nadditive, count; search environments)",
-                                            "Weekly alignment\n(Sunday-start weeks)", "Olist weekly item counts\n(4 categories, real)"]),
+                                            "Weekly alignment; demand series\nkept apart from model inputs\n(complete weeks/months only)", "Olist weekly item counts\n(4 categories, real)"]),
         (3.9, "3. FEATURE LAYER", "#fdf0d5", ["Calendar + Fourier terms\n+ sale and event-relative\nindicators", "Past demand: lags 1–4,\nmeans of past weeks",
                                                "Search: lags 1–4,\nmomentum, acceleration"]),
         (1.55, "4. MODEL & EVALUATION LAYER", "#ece2f0", ["Benchmarks: naïve, seasonal naïve,\nSARIMA, SARIMAX", "Ridge / XGBoost\nwith (B) and without (A) search",
-                                                          "Rolling origin; DM, Clark–West, Holm;\nTOST; placebo and mismatched-keyword\ncontrols; replications; power"]),
+                                                          "Rolling origin; DM, Clark–West, Holm;\nTOST; circular + synthetic placebo,\nmismatched keyword; replications; power"]),
     ]
     for y, title, col, boxes in layers:
         ax.add_patch(FancyBboxPatch((0.2, y - 1.0), 9.6, 2.05, boxstyle="round,pad=0.02", fc=col, ec="#555", lw=1))
@@ -43,14 +43,14 @@ def fig01_architecture():
 def fig02_gt():
     import trends_io
     m = trends_io.load_folder("data/trends_india")["earbuds"]
-    w = sim.load_trends("earbuds india"); r1 = sim.load_trends("revision-1 file")
+    w = sim.load_trends("earbuds india"); w2 = sim.load_trends("earbuds india (download 2)"); r1 = sim.load_trends("revision-1 file")
     fig, ax = plt.subplots(figsize=(10, 3.4))
     _, fest, rday, prime = sim.sale_calendar(w.index)
     for d in w.index[(fest == 1) | (rday == 1) | (prime == 1)]:
         ax.axvspan(d, d + pd.Timedelta(days=7), color="#f4a582", alpha=0.35, lw=0)
     ax.plot(r1.index, r1.values, color="#999999", lw=1, ls="--", label="revision-1 ‘earbuds india’ file (origin unverified)")
-    ax.plot(w.index, w.values, color=C_ST, lw=1.6, label="weekly series used in the simulator (interpolated)")
-    ax.plot(m.index + pd.Timedelta(days=14), m.values, "o", color=C_ST, ms=3.5, label="Google Trends ‘earbuds’, monthly values")
+    ax.plot(w2.index, w2.values, color=C_R, lw=1.0, alpha=0.9, label="weekly export, download 2 (sampling-noise check)")
+    ax.plot(w.index, w.values, color="black", lw=1.3, label="weekly export, download 1 (drives demand; model input)")
     ax.set_ylim(0, 105); ax.set_ylabel("Search index (0–100)")
     ax.legend(fontsize=7.5, frameon=False, loc="lower left", ncol=1)
     fig.savefig(OUT + "fig02_gt_earbuds.png", dpi=300); plt.close(fig)

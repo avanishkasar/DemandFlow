@@ -239,7 +239,8 @@ def sarima_rolling(series, exog, test_dates, order, sorder, refit_every=STAT_REF
 # ----------------------------------------------------------------------------- one full run
 def run_once(sales, gt, xgb_params_a=None, xgb_params_b=None, ridge_alpha=None,
              with_stats=True, stat_models=("SARIMA_orig", "SARIMA_sel", "SARIMAX"),
-             extra_variants=False, placebo=False, use_xgb=True, test_weeks=TEST_WEEKS, alt_search=None):
+             extra_variants=False, placebo=False, use_xgb=True, test_weeks=TEST_WEEKS, alt_search=None,
+             placebo_seed=4242):
     """alt_search: optional {name: search} giving Model B variants fitted with other search series
     (for example a mismatched keyword). Their forecasts are returned as XGB_B_<name> / Ridge_B_<name>."""
     df = build_features(sales, gt)
@@ -302,8 +303,20 @@ def run_once(sales, gt, xgb_params_a=None, xgb_params_b=None, ridge_alpha=None,
         # the distribution of the index but takes the year-specific variation from another year. The weeks
         # at the start of the series receive values from the end of the series (wrap-around); only search
         # values move, never demand, so no demand information can leak.
+        # This circular placebo is a retrospective falsification check only: because of the wrap-around it is not
+        # an operationally feasible forecast (revision 3), so it is complemented by placeboSyn below.
         roll = lambda g: pd.Series(np.roll(g.values, 52), index=g.index)
         variants["placeboGT"] = {c: roll(g) for c, g in gt.items()} if isinstance(gt, dict) else roll(gt)
+        # Non-circular placebo (revision 3): an independent synthetic history with the same calendar structure,
+        # drawn from a calendar regression + AR(1) model that is fitted to the TRAINING weeks of the series the
+        # models see (weeks before the first forecast origin). It uses no value from the test period and none from
+        # the future of any week, and it carries no year-specific information about demand.
+        import sim2
+        def syn(g, k):
+            gtr = g[g.index < pd.Timestamp(first_test)]
+            return sim2.generate_search(sim2.fit_search_model(gtr), g.index, placebo_seed + k)
+        variants["placeboSyn"] = ({c: syn(g, k) for k, (c, g) in enumerate(gt.items())} if isinstance(gt, dict)
+                                  else syn(gt, 0))
     for name, g in (alt_search or {}).items():
         variants[name] = g
     for name, g in variants.items():

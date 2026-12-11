@@ -1,0 +1,14 @@
+{
+ "weekly_perturbation_weeks_tested": 52,
+ "weekly_perturbation_failures": 0,
+ "monthly_perturbation_weeks_tested": 52,
+ "monthly_perturbation_failures": 0,
+ "monthly_lag1_days_between_month_end_and_forecast_week_min_max": [
+  1,
+  31
+ ],
+ "rescaling_max_abs_diff_ridge": 1.1368683772161603e-12,
+ "rescaling_max_abs_diff_xgb_hist": 13.543879956007004,
+ "rescaling_mean_abs_pct_diff_xgb_hist": 0.6858820836002502,
+ "rescaling_max_abs_diff_xgb_exact": 0.0
+}

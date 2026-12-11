@@ -21,8 +21,48 @@ def paired(d):
     p_hi = stats.t.cdf((m - DELTA) / se, n - 1)         # H0: mean >= +DELTA
     p_tost = max(p_lo, p_hi)
     p_t = 2 * stats.t.sf(abs(m / se), n - 1)
-    return {"n": n, "mean": m, "ci_lo": m - tq * se, "ci_hi": m + tq * se, "p_t": p_t, "p_wilcoxon": wil,
-            "p_tost": p_tost, "equivalent": p_tost < 0.05, "practical": abs(m) >= DELTA}
+    lo, hi = m - tq * se, m + tq * se
+    return {"n": n, "mean": m, "ci_lo": lo, "ci_hi": hi, "p_t": p_t, "p_wilcoxon": wil,
+            "p_tost": p_tost, "equivalent": p_tost < 0.05, "practical": abs(m) >= DELTA,
+            "verdict": verdict(lo, hi, p_tost)}
+
+
+def verdict(lo, hi, p_tost, delta=DELTA):
+    """Revision 3: one rule for every comparison B - A (negative = B more accurate), decided by the 95% CI and the
+    TOST equivalence test, never by the point estimate alone:
+      relevant improvement    whole 95% CI below -delta
+      relevant deterioration  whole 95% CI above +delta
+      equivalent              TOST rejects |difference| >= delta (alpha 0.05), whatever the sign
+      improvement (size uncertain) / deterioration (size uncertain)   CI excludes 0 but crosses the margin
+      inconclusive            CI includes 0 and equivalence is not shown."""
+    if hi < -delta:
+        return "relevant improvement"
+    if lo > delta:
+        return "relevant deterioration"
+    if p_tost < 0.05:
+        return "equivalent"
+    if hi < 0:
+        return "improvement (size uncertain)"
+    if lo > 0:
+        return "deterioration (size uncertain)"
+    return "inconclusive"
+
+
+def paired_weekly(d, block=4, n_boot=4000, seed=0):
+    """Paired weekly loss differences of ONE test period (Olist): mean with a t-interval that uses the
+    Harvey-Leybourne-Newbold-corrected variance (h = 1, i.e. the DM test's interval) and a moving-block bootstrap
+    interval (blocks of `block` weeks)."""
+    d = np.asarray(d, float); n = len(d); m = d.mean()
+    se = np.sqrt(np.sum((d - m) ** 2) / n / n) / np.sqrt((n - 1) / n)     # HLN factor for h = 1
+    tq = stats.t.ppf(0.975, n - 1)
+    rng = np.random.default_rng(seed); nb = int(np.ceil(n / block)); bs = []
+    for _ in range(n_boot):
+        st = rng.integers(0, n - block + 1, nb)
+        bs.append(d[np.concatenate([np.arange(a, a + block) for a in st])[:n]].mean())
+    p_lo = stats.t.sf((m + DELTA) / se, n - 1); p_hi = stats.t.cdf((m - DELTA) / se, n - 1)
+    return {"n": n, "mean": m, "ci_lo": m - tq * se, "ci_hi": m + tq * se,
+            "boot_lo": float(np.quantile(bs, 0.025)), "boot_hi": float(np.quantile(bs, 0.975)),
+            "p_tost": max(p_lo, p_hi), "verdict": verdict(m - tq * se, m + tq * se, max(p_lo, p_hi))}
 
 
 def holm(p):

@@ -1,0 +1,12 @@
+sens 0 120
+sens 10 120
+sens 20 120
+sens 30 120
+sens 40 120
+sens 50 120
+sens 60 120
+sens 70 120
+sens 80 120
+sens 90 120
+sens 100 120
+sens 110 120

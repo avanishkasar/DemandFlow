@@ -1,0 +1,41 @@
+{'order': '(0, 0, 0)', 'seasonal_order': '(0, 1, 0, 52)', 'trend': 'c', 'val_MAPE': np.float64(16.65518912769234), 'mean_AIC': np.float64(472.4989226597376)}
+{'order': '(0, 0, 0)', 'seasonal_order': '(1, 1, 0, 52)', 'trend': 'c', 'val_MAPE': np.float64(16.53946709485162), 'mean_AIC': np.float64(6.0)}
+{'order': '(0, 0, 0)', 'seasonal_order': '(0, 1, 1, 52)', 'trend': 'c', 'val_MAPE': np.float64(16.53946709485162), 'mean_AIC': np.float64(6.0)}
+{'order': '(0, 0, 0)', 'seasonal_order': '(1, 1, 1, 52)', 'trend': 'c', 'val_MAPE': np.float64(16.53946709485162), 'mean_AIC': np.float64(8.0)}
+{'order': '(0, 0, 1)', 'seasonal_order': '(0, 1, 0, 52)', 'trend': 'c', 'val_MAPE': np.float64(16.48522266390511), 'mean_AIC': np.float64(456.6765704109983)}
+{'order': '(0, 0, 1)', 'seasonal_order': '(1, 1, 0, 52)', 'trend': 'c', 'val_MAPE': np.float64(15.10819056282673), 'mean_AIC': np.float64(8.0)}
+{'order': '(0, 0, 1)', 'seasonal_order': '(0, 1, 1, 52)', 'trend': 'c', 'val_MAPE': np.float64(15.108190562826705), 'mean_AIC': np.float64(8.0)}
+{'order': '(0, 0, 1)', 'seasonal_order': '(1, 1, 1, 52)', 'trend': 'c', 'val_MAPE': np.float64(15.108190562826705), 'mean_AIC': np.float64(10.0)}
+{'order': '(0, 1, 0)', 'seasonal_order': '(0, 1, 0, 52)', 'trend': None, 'val_MAPE': np.float64(16.458055825519452), 'mean_AIC': np.float64(469.2458355870702)}
+{'order': '(0, 1, 0)', 'seasonal_order': '(1, 1, 0, 52)', 'trend': None, 'val_MAPE': np.float64(16.45805582551948), 'mean_AIC': np.float64(4.0)}
+{'order': '(0, 1, 0)', 'seasonal_order': '(0, 1, 1, 52)', 'trend': None, 'val_MAPE': np.float64(16.458055825519452), 'mean_AIC': np.float64(4.0)}
+{'order': '(0, 1, 0)', 'seasonal_order': '(1, 1, 1, 52)', 'trend': None, 'val_MAPE': np.float64(16.458055825519452), 'mean_AIC': np.float64(6.0)}
+{'order': '(0, 1, 1)', 'seasonal_order': '(0, 1, 0, 52)', 'trend': None, 'val_MAPE': np.float64(15.210932066289322), 'mean_AIC': np.float64(448.3476684606539)}
+{'order': '(0, 1, 1)', 'seasonal_order': '(1, 1, 0, 52)', 'trend': None, 'val_MAPE': np.float64(13.96631164818416), 'mean_AIC': np.float64(6.0)}
+{'order': '(0, 1, 1)', 'seasonal_order': '(0, 1, 1, 52)', 'trend': None, 'val_MAPE': np.float64(13.966311648184165), 'mean_AIC': np.float64(6.0)}
+{'order': '(0, 1, 1)', 'seasonal_order': '(1, 1, 1, 52)', 'trend': None, 'val_MAPE': np.float64(13.966311648184165), 'mean_AIC': np.float64(8.0)}
+{'order': '(1, 0, 0)', 'seasonal_order': '(0, 1, 0, 52)', 'trend': 'c', 'val_MAPE': np.float64(14.976193321563875), 'mean_AIC': np.float64(471.9121552248101)}
+{'order': '(1, 0, 0)', 'seasonal_order': '(1, 1, 0, 52)', 'trend': 'c', 'val_MAPE': np.float64(14.976193321563883), 'mean_AIC': np.float64(8.0)}
+{'order': '(1, 0, 0)', 'seasonal_order': '(0, 1, 1, 52)', 'trend': 'c', 'val_MAPE': np.float64(14.976193321563883), 'mean_AIC': np.float64(8.0)}
+{'order': '(1, 0, 0)', 'seasonal_order': '(1, 1, 1, 52)', 'trend': 'c', 'val_MAPE': np.float64(14.976193321563883), 'mean_AIC': np.float64(10.0)}
+{'order': '(1, 0, 1)', 'seasonal_order': '(0, 1, 0, 52)', 'trend': 'c', 'val_MAPE': np.float64(20.82362450393489), 'mean_AIC': np.float64(456.9161192206525)}
+{'order': '(1, 0, 1)', 'seasonal_order': '(1, 1, 0, 52)', 'trend': 'c', 'val_MAPE': np.float64(15.199702321332566), 'mean_AIC': np.float64(10.0)}
+{'order': '(1, 0, 1)', 'seasonal_order': '(0, 1, 1, 52)', 'trend': 'c', 'val_MAPE': np.float64(15.199702320952513), 'mean_AIC': np.float64(10.0)}
+{'order': '(1, 0, 1)', 'seasonal_order': '(1, 1, 1, 52)', 'trend': 'c', 'val_MAPE': np.float64(15.199702320952513), 'mean_AIC': np.float64(12.0)}
+{'order': '(1, 1, 0)', 'seasonal_order': '(0, 1, 0, 52)', 'trend': None, 'val_MAPE': np.float64(15.074415287207472), 'mean_AIC': np.float64(469.89820759891535)}
+{'order': '(1, 1, 0)', 'seasonal_order': '(1, 1, 0, 52)', 'trend': None, 'val_MAPE': np.float64(15.074415287207449), 'mean_AIC': np.float64(6.0)}
+{'order': '(1, 1, 0)', 'seasonal_order': '(0, 1, 1, 52)', 'trend': None, 'val_MAPE': np.float64(15.074415287207449), 'mean_AIC': np.float64(6.0)}
+{'order': '(1, 1, 0)', 'seasonal_order': '(1, 1, 1, 52)', 'trend': None, 'val_MAPE': np.float64(15.074415287207449), 'mean_AIC': np.float64(8.0)}
+{'order': '(1, 1, 1)', 'seasonal_order': '(0, 1, 0, 52)', 'trend': None, 'val_MAPE': np.float64(14.395356451237284), 'mean_AIC': np.float64(447.70143417372225)}
+{'order': '(1, 1, 1)', 'seasonal_order': '(1, 1, 0, 52)', 'trend': None, 'val_MAPE': np.float64(14.426474914959684), 'mean_AIC': np.float64(8.0)}
+{'order': '(1, 1, 1)', 'seasonal_order': '(0, 1, 1, 52)', 'trend': None, 'val_MAPE': np.float64(14.431209955454635), 'mean_AIC': np.float64(8.0)}
+{'order': '(1, 1, 1)', 'seasonal_order': '(1, 1, 1, 52)', 'trend': None, 'val_MAPE': np.float64(14.431209955454635), 'mean_AIC': np.float64(10.0)}
+        order seasonal_order trend   val_MAPE    mean_AIC
+13  (0, 1, 1)  (1, 1, 0, 52)   NaN  13.966312    6.000000
+14  (0, 1, 1)  (0, 1, 1, 52)   NaN  13.966312    6.000000
+15  (0, 1, 1)  (1, 1, 1, 52)   NaN  13.966312    8.000000
+28  (1, 1, 1)  (0, 1, 0, 52)   NaN  14.395356  447.701434
+29  (1, 1, 1)  (1, 1, 0, 52)   NaN  14.426475    8.000000
+30  (1, 1, 1)  (0, 1, 1, 52)   NaN  14.431210    8.000000
+31  (1, 1, 1)  (1, 1, 1, 52)   NaN  14.431210   10.000000
+16  (1, 0, 0)  (0, 1, 0, 52)     c  14.976193  471.912155
